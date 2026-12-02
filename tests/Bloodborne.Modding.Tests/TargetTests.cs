@@ -196,6 +196,37 @@ public sealed class TargetTests : IDisposable
         Assert.False(File.Exists(output));
     }
 
+    [Fact]
+    public void Shadps4_status_sees_a_merged_file_left_unwritten_and_refresh_writes_it()
+    {
+        var game = MiniGame();
+        var target = new Shadps4Target(game);
+        target.Install(StorageMod("storage", 900));
+        var output = Path.Combine(game.ModsRoot, GamePaths.DataFolder, GamePaths.GameParam);
+        File.Delete(output);
+        Assert.False(target.Status().IsCurrent);
+
+        target.Refresh();
+
+        Assert.True(File.Exists(output));
+        Assert.True(target.Status().IsCurrent);
+    }
+
+    [Fact]
+    public void Shadps4_packages_caught_mid_swap_are_restored_by_the_next_change()
+    {
+        var game = MiniGame();
+        var target = new Shadps4Target(game);
+        target.Install(StorageMod("storage", 900));
+        Directory.Move(target.PackagesRoot, target.PackagesRoot + ".new");
+        Assert.NotEmpty(target.Status().Problems);
+
+        var report = target.Install(StorageMod("carry", 30, field: "maxNum"));
+
+        Assert.Equal(["carry", "storage"], report.Record!.Packages.Select(p => p.Id).Order(StringComparer.Ordinal));
+        Assert.True(target.Status().IsCurrent);
+    }
+
     private string BbportDir => Path.Combine(_temp.Path, "bbport");
 
     private (BbportTarget Target, string Mods) Bbport()

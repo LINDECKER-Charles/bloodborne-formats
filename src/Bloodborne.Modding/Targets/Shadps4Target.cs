@@ -17,18 +17,22 @@ public sealed class Shadps4Target(GameInstall game, TimeProvider? clock = null) 
     protected override IBaseFiles CreateBases(bool force) =>
         new Bases(this, ReadRecord()?.Outputs.Select(o => o.Path).ToHashSet(GamePathComparer.Instance) ?? [], force);
 
+    /// <summary>
+    /// The overlay is shared, so it cannot be swapped whole. The order keeps every crash recoverable: originals are
+    /// adopted and stale outputs released first, then the packages and the record name the new merge, and only then
+    /// are its files written. A crash leaves a record whose outputs do not match, which <see cref="ModTarget.Status"/>
+    /// reports and <see cref="ModTarget.Refresh"/> repairs; no merged file is ever left unrecorded.
+    /// </summary>
     protected override MergeRecord Publish(MergeResult result, MergeRecord record)
     {
         var previous = ReadRecord()?.Outputs.Select(o => o.Path).ToHashSet(GamePathComparer.Instance) ?? [];
-        foreach (var (path, data) in result.Files)
+        foreach (var path in result.Files.Keys)
         {
             var target = OutputPath(path);
             if (File.Exists(target) && !previous.Contains(path) && !File.Exists(AdoptedPath(path)))
             {
                 AtomicFile.Copy(target, AdoptedPath(path));
             }
-
-            AtomicFile.WriteAllBytes(target, data);
         }
 
         foreach (var stale in previous.Where(p => !result.Files.ContainsKey(p)))
@@ -55,8 +59,32 @@ public sealed class Shadps4Target(GameInstall game, TimeProvider? clock = null) 
         Directory.Move(packages, PackagesRoot);
         var written = record with { Adopted = Adopted() };
         AtomicFile.WriteAllBytes(RecordPath, System.Text.Encoding.UTF8.GetBytes(written.ToJson()));
+        foreach (var (path, data) in result.Files)
+        {
+            AtomicFile.WriteAllBytes(OutputPath(path), data);
+        }
+
         return written;
     }
+
+    /// <summary>A crash between dropping the old packages and moving the new ones in leaves only <c>mods.new</c>.</summary>
+    protected override void Recover()
+    {
+        var packages = PackagesRoot + ".new";
+        if (Directory.Exists(packages) && !Directory.Exists(PackagesRoot))
+        {
+            Directory.Move(packages, PackagesRoot);
+        }
+        else if (Directory.Exists(packages))
+        {
+            Directory.Delete(packages, recursive: true);
+        }
+    }
+
+    protected override IEnumerable<string> InterruptedChanges() =>
+        Directory.Exists(PackagesRoot + ".new")
+            ? [$"{PackagesRoot}.new : changement interrompu. Relancer l'installation ou « refresh » le termine."]
+            : [];
 
     protected override void Clear()
     {
