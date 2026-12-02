@@ -7,10 +7,11 @@
 | DCX | decompress and compress |
 | BND4 | read; files edited in place (same size), or the archive rebuilt with files of any size |
 | PARAMDEF | read |
-| PARAM | read; fields edited in place (no row insertion yet) |
-| FMG | read; texts added, everything else kept byte for byte |
+| PARAM | read; fields edited in place (integers, bit fields, floats); rows inserted |
+| FMG | read; texts added, everything else kept byte for byte; or written whole on a template's groups |
 | EMEVD | read and write |
 | ESD (talk scripts) | read and write: machines, states, conditions, commands; evaluators kept as bytecode |
+| TPF | read and write; BC7 encode and decode, PS4 tiling (menu icons) |
 
 The library ships no game files. You need your own dump of the game: point the code at the dump folder that holds `dvdroot_ps4`. A copy of the PS4 `/app0` folder works.
 
