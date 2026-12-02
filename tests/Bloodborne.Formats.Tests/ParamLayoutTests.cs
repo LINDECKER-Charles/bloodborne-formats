@@ -65,6 +65,21 @@ public class ParamLayoutTests
         Assert.Throws<ArgumentOutOfRangeException>(() => row.SetBits(layout["b"], 4));
     }
 
+    [Fact]
+    public void Set_integer_writes_only_its_own_bytes_and_refuses_what_its_type_cannot_hold()
+    {
+        var layout = Layout(Field("before", "u8", 1), Field("maxRepositoryNum", "s16", 2), Field("after", "u8", 1));
+        var data = new byte[] { 0xAA, 0, 0, 0xBB };
+        var row = new ParamRow(1, 0, data, layout);
+
+        row.SetInteger("maxRepositoryNum", 999);
+
+        Assert.Equal(new byte[] { 0xAA, 0xE7, 0x03, 0xBB }, data);
+        Assert.Equal(999, row.GetInteger("maxRepositoryNum"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => row.SetInteger("maxRepositoryNum", short.MaxValue + 1));
+        Assert.Throws<InvalidOperationException>(() => new ParamRow(1, 0, new byte[1], Layout(Bits("flag", "u8", 1))).SetInteger("flag", 1));
+    }
+
     [Theory]
     [InlineData("isAutoReplenish:1", "isAutoReplenish", 1, null)]
     [InlineData("hasTarget : 1", "hasTarget", 1, null)]

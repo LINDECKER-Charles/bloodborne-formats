@@ -164,6 +164,41 @@ public sealed class ParamRow
         SetBits(field, value ? 1UL : 0UL);
     }
 
+    public void SetInteger(string fieldName, long value) => SetInteger(_layout[fieldName], value);
+
+    /// <summary>Writes a whole integer field (not a bit field) in place, refusing a value its storage type cannot hold.</summary>
+    public void SetInteger(FieldLayout field, long value)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        if (field.IsBitField)
+        {
+            throw new InvalidOperationException($"{_layout.ParamType}.{field.Field.Name} is a bit field: use SetBits.");
+        }
+
+        (long Min, long Max) range = field.Field.StorageType switch
+        {
+            "s8" => (sbyte.MinValue, sbyte.MaxValue),
+            "u8" => (byte.MinValue, byte.MaxValue),
+            "s16" => (short.MinValue, short.MaxValue),
+            "u16" => (ushort.MinValue, ushort.MaxValue),
+            "s32" => (int.MinValue, int.MaxValue),
+            "u32" => (uint.MinValue, uint.MaxValue),
+            _ => throw new InvalidOperationException($"{_layout.ParamType}.{field.Field.Name} is {field.Field.StorageType}, not an integer."),
+        };
+        if (value < range.Min || value > range.Max)
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), value, $"{field.Field.Name} is {field.Field.StorageType}.");
+        }
+
+        var span = _data.Span[field.Offset..];
+        switch (field.Size)
+        {
+            case 1: span[0] = (byte)value; break;
+            case 2: BinaryPrimitives.WriteUInt16LittleEndian(span, (ushort)value); break;
+            default: BinaryPrimitives.WriteUInt32LittleEndian(span, (uint)value); break;
+        }
+    }
+
     /// <summary>Writes a bit field, leaving the other bits of its storage unit untouched.</summary>
     public void SetBits(FieldLayout field, ulong value)
     {
