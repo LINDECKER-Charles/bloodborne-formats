@@ -20,5 +20,5 @@ Carte `chemin → scope` (Conventional Commits en français). Les tests prennent
 | `src/Bloodborne.Formats/**`, `tests/Bloodborne.Formats.Tests/**` | `formats` |
 | `src/Bloodborne.Modding/**`, `tests/Bloodborne.Modding.Tests/**` | `modding` |
 | `README.md`, `CLAUDE.md`, `docs/**` | `docs` |
-| `.github/workflows/**` | `ci` (sans scope) |
+| `.github/workflows/**`, `.github/dependabot.yml` | `ci` (sans scope) |
 | `*.slnx`, `Directory.*.props`, `global.json`, `.gitignore`, `.gitattributes`, `local.settings.example.json`, `LICENSE` | `build` / `chore` (sans scope) |
