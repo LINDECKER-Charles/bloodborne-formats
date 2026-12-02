@@ -77,7 +77,22 @@ public class ParamLayoutTests
         Assert.Equal(new byte[] { 0xAA, 0xE7, 0x03, 0xBB }, data);
         Assert.Equal(999, row.GetInteger("maxRepositoryNum"));
         Assert.Throws<ArgumentOutOfRangeException>(() => row.SetInteger("maxRepositoryNum", short.MaxValue + 1));
-        Assert.Throws<InvalidOperationException>(() => new ParamRow(1, 0, new byte[1], Layout(Bits("flag", "u8", 1))).SetInteger("flag", 1));
+    }
+
+    [Fact]
+    public void Set_integer_writes_a_bit_field_through_its_bits_and_refuses_a_negative_value()
+    {
+        var layout = Layout(Bits("a", "u8", 1), Bits("b", "u8", 3), Bits("c", "u8", 4));
+        var data = new byte[] { 0xF1 };
+        var row = new ParamRow(1, 0, data, layout);
+
+        row.SetInteger("b", 5);
+        row.SetInteger("a", 0);
+
+        Assert.Equal(new byte[] { 0xFA }, data);
+        Assert.Equal((0L, 5L, 15L), (row.GetInteger("a"), row.GetInteger("b"), row.GetInteger("c")));
+        Assert.Throws<ArgumentOutOfRangeException>(() => row.SetInteger("b", 8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => row.SetInteger("a", -1));
     }
 
     [Theory]

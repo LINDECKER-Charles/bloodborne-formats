@@ -166,13 +166,16 @@ public sealed class ParamRow
 
     public void SetInteger(string fieldName, long value) => SetInteger(_layout[fieldName], value);
 
-    /// <summary>Writes a whole integer field (not a bit field) in place, refusing a value its storage type cannot hold.</summary>
+    /// <summary>Writes an integer field in place, bit fields included, refusing a value its storage type cannot hold.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value does not fit the field.</exception>
     public void SetInteger(FieldLayout field, long value)
     {
         ArgumentNullException.ThrowIfNull(field);
         if (field.IsBitField)
         {
-            throw new InvalidOperationException($"{_layout.ParamType}.{field.Field.Name} is a bit field: use SetBits.");
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            SetBits(field, (ulong)value);
+            return;
         }
 
         (long Min, long Max) range = field.Field.StorageType switch
@@ -197,6 +200,18 @@ public sealed class ParamRow
             case 2: BinaryPrimitives.WriteUInt16LittleEndian(span, (ushort)value); break;
             default: BinaryPrimitives.WriteUInt32LittleEndian(span, (uint)value); break;
         }
+    }
+
+    /// <summary>Writes an <c>f32</c> field in place.</summary>
+    public void SetSingle(string fieldName, float value)
+    {
+        var field = _layout[fieldName];
+        if (field.Field.StorageType != "f32")
+        {
+            throw new InvalidOperationException($"{_layout.ParamType}.{fieldName} is {field.Field.StorageType}, not f32.");
+        }
+
+        BinaryPrimitives.WriteSingleLittleEndian(_data.Span[field.Offset..], value);
     }
 
     /// <summary>Writes a bit field, leaving the other bits of its storage unit untouched.</summary>
