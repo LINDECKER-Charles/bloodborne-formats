@@ -118,18 +118,33 @@ un conflit arrête la fusion, rien n'est écrit, et le message nomme les deux pa
 ```
 
 - `carriers` : noms du **catalogue des porteurs** (§ 4.3.1). Un nom de groupe vaut tous ses scripts.
-- `fragment` : un fichier ESD décompressé, au format du jeu, avec **une seule machine** :
+- `fragment` : un fichier ESD décompressé, au format du jeu. Sa **machine de greffe** est la machine 0, ou la seule
+  machine du fichier :
   - **état 0** (accroche) : ses conditions sont **insérées en tête** de l'état d'accroche du porteur, dans leur ordre.
-    Il n'a aucune commande ;
+    L'état n'a aucune commande d'entrée, de sortie ou de maintien ; ses conditions peuvent porter des commandes de
+    passage (le pont prouvé en jeu y efface son drapeau de requête) ;
   - **état 1** (retour) : vide. Toute transition vers lui revient à l'état d'accroche du porteur ;
   - **états 2 et suivants** : la greffe. Ils sont recopiés dans la machine racine du porteur et renumérotés après le
     plus grand identifiant existant, dans l'ordre croissant.
+- Les **autres machines** du fragment sont des **machines auxiliaires**, que la greffe (ou une autre auxiliaire) appelle
+  par une commande de banque 6 dont l'identifiant est celui de la machine, avec ses arguments. Elles sont recopiées
+  dans le script du porteur sous de **nouveaux identifiants**, juste sous la plus basse machine appelée du script
+  (le jeu les numérote en descendant depuis `0x7FFFFFFF`), dans l'ordre du fragment ; les appels sont renumérotés.
+  Dans une auxiliaire, l'argument `k` de l'appel se lit `k B8` (`EsdExpression.Argument`).
+  - **état 0** : départ ;
+  - une condition **sans cible** est un retour : elle porte la commande de retour `7:-1` ;
+  - l'appelant attend la fin par la forme du jeu : une condition sans cible `B9 BA !=`
+    (`EsdExpression.CallFinished`) dont les sous-conditions mènent à la suite.
 - Vérifications statiques (refus sinon) :
   - identifiants d'état positifs et uniques ;
   - une condition qui porte des sous-conditions n'a pas de cible, comme dans le jeu ; toute autre condition est une
     transition, dont la cible est un état du fragment autre que 0 : pas de sortie de machine ;
   - chaque état de la greffe est atteint depuis l'état 0 et atteint l'état 1 : le porteur ne reste jamais bloqué ;
-  - aucune commande d'appel de machine (banque 6).
+  - la greffe ne porte aucune commande de retour (banque 7) : elle revient par l'état 1 ;
+  - un appel de machine (banque 6) ne vise qu'une auxiliaire du fragment, et aucune auxiliaire ne s'appelle
+    elle-même, directement ou non ;
+  - dans une auxiliaire, chaque transition reste dans la machine, chaque condition sans cible revient, chaque état
+    est atteint depuis l'état 0 et mène à un retour.
 - Plusieurs paquets sur un même porteur : leurs conditions d'accroche sont insérées dans l'ordre des paquets, avant
   celles du jeu. **[non vérifié en jeu]** : plusieurs greffes sur une même accroche.
 - **Obligations de l'auteur d'une greffe**, que le fusionneur ne peut pas vérifier :
