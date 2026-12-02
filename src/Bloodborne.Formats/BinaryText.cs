@@ -44,6 +44,9 @@ internal static class BinaryText
         return FixedAscii(data[(int)offset..]);
     }
 
+    /// <summary>The Shift-JIS bytes of <paramref name="text"/> (no terminator).</summary>
+    public static byte[] ShiftJisBytes(string text) => ShiftJis.GetBytes(text);
+
     private static int Utf16Length(ReadOnlySpan<byte> data)
     {
         for (var i = 0; i + 1 < data.Length; i += 2)

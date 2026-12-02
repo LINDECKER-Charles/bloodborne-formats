@@ -32,4 +32,15 @@ public sealed class GameParamArchive
 
     /// <summary>The archive, edits included, as a DCX file under the original header.</summary>
     public byte[] Write() => Dcx.Compress(_container.Header, Archive.Data);
+
+    /// <summary>
+    /// The archive as a DCX file under the original header, with some tables replaced by new bytes of any size
+    /// (keyed by file name, as for <see cref="Open"/>) and the archive laid out again by <see cref="Bnd4Archive.Rebuild"/>.
+    /// </summary>
+    public byte[] Write(IReadOnlyDictionary<string, byte[]> replacedTables)
+    {
+        ArgumentNullException.ThrowIfNull(replacedTables);
+        var byId = replacedTables.ToDictionary(t => Archive.Find(t.Key).Id, t => t.Value);
+        return Dcx.Compress(_container.Header, Archive.Rebuild(byId));
+    }
 }

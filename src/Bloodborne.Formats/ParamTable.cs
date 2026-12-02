@@ -1,6 +1,10 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace Bloodborne.Formats;
+
+/// <summary>A row to add to a table: its ID, its data (the layout's row size) and, if wanted, its name.</summary>
+public sealed record NewParamRow(int Id, ReadOnlyMemory<byte> Data, string? Name = null);
 
 /// <summary>
 /// A PARAM table in Bloodborne's layout (little-endian, 64-bit data offsets, 24-byte row headers at 0x40),
@@ -11,6 +15,7 @@ public sealed class ParamTable
     private const int RowHeadersOffset = 0x40;
     private const int RowHeaderSize = 24;
     private const byte LongDataOffsets = 0x04;
+    private const byte UnicodeNames = 0x01;
 
     private readonly Dictionary<int, ParamRow> _byId;
 
@@ -80,6 +85,150 @@ public sealed class ParamTable
         CheckRowStride(rows, layout);
         return new ParamTable(layout, rows);
     }
+
+    /// <summary>
+    /// The table's bytes with <paramref name="added"/> rows inserted, every existing row's header fields and data
+    /// untouched. The game's layout is recomputed: row headers at 0x40 (24 bytes each), row data right after them in
+    /// header order with no padding, then the row names back to back in header order (UTF-16 null-terminated, or
+    /// Shift-JIS when bit 0 of byte 0x2E is clear; offset 0 for a row without name), then the table's own trailing
+    /// zero padding unchanged. Header fields updated: 0x00 (end of the data, start of the names), 0x0A (row count)
+    /// and 0x30 (start of the data). A new row goes before the first existing row with a greater ID, which keeps a
+    /// sorted table sorted (17 tables of the game are not sorted: they stay as they are).
+    /// </summary>
+    /// <exception cref="GameFileFormatException">An ID is already in the table (or added twice), or a row does not have the layout's size.</exception>
+    public static byte[] InsertRows(ReadOnlySpan<byte> table, ParamLayout layout, IReadOnlyList<NewParamRow> added)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(added);
+        var rows = ReadStored(table, layout, out var unicode, out var tailStart);
+
+        var seen = rows.Select(r => r.Id).ToHashSet();
+        foreach (var row in added.OrderBy(r => r.Id))
+        {
+            if (!seen.Add(row.Id))
+            {
+                throw new GameFileFormatException($"PARAM {layout.ParamType}: row {row.Id} already exists.");
+            }
+
+            if (row.Data.Length != layout.RowSize)
+            {
+                throw new GameFileFormatException(
+                    $"PARAM {layout.ParamType}: new row {row.Id} has {row.Data.Length} bytes, its rows have {layout.RowSize}.");
+            }
+
+            var name = row.Name is null ? null : EncodeName(row.Name, unicode);
+            var at = rows.FindIndex(r => r.Id > row.Id);
+            rows.Insert(at < 0 ? rows.Count : at, new StoredRow(row.Id, row.Data.ToArray(), name));
+        }
+
+        if (rows.Count > ushort.MaxValue)
+        {
+            throw new GameFileFormatException($"PARAM {layout.ParamType}: {rows.Count} rows do not fit a table.");
+        }
+
+        var dataStart = RowHeadersOffset + ((long)rows.Count * RowHeaderSize);
+        var namesStart = dataStart + ((long)rows.Count * layout.RowSize);
+        var names = new MemoryStream();
+        var nameOffsets = new long[rows.Count];
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Name is { } name)
+            {
+                nameOffsets[i] = namesStart + names.Length;
+                names.Write(name);
+            }
+        }
+
+        var tail = table[tailStart..];
+        var result = new byte[namesStart + names.Length + tail.Length];
+        table[..RowHeadersOffset].CopyTo(result);
+        BinaryPrimitives.WriteUInt32LittleEndian(result, (uint)namesStart);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(0x0A), (ushort)rows.Count);
+        BinaryPrimitives.WriteInt64LittleEndian(result.AsSpan(0x30), dataStart);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var rowOffset = dataStart + ((long)i * layout.RowSize);
+            var header = result.AsSpan(RowHeadersOffset + (i * RowHeaderSize), RowHeaderSize);
+            BinaryPrimitives.WriteInt32LittleEndian(header, rows[i].Id);
+            BinaryPrimitives.WriteInt64LittleEndian(header[8..], rowOffset);
+            BinaryPrimitives.WriteInt64LittleEndian(header[16..], nameOffsets[i]);
+            rows[i].Data.CopyTo(result, (int)rowOffset);
+        }
+
+        names.ToArray().CopyTo(result, (int)namesStart);
+        tail.CopyTo(result.AsSpan((int)(namesStart + names.Length)));
+        return result;
+    }
+
+    private sealed record StoredRow(int Id, byte[] Data, byte[]? Name);
+
+    /// <summary>The rows in header order with their raw names, and where the name pool ends (the trailing padding starts).</summary>
+    private static List<StoredRow> ReadStored(ReadOnlySpan<byte> span, ParamLayout layout, out bool unicode, out int tailStart)
+    {
+        var paramType = ReadParamType(span);
+        if (paramType != layout.ParamType)
+        {
+            throw new GameFileFormatException($"PARAM is {paramType}, the layout is for {layout.ParamType}.");
+        }
+
+        if (span[0x2C] != 0 || span[0x2D] != LongDataOffsets)
+        {
+            throw new GameFileFormatException(
+                $"PARAM {paramType}: unsupported header (endianness 0x{span[0x2C]:X2}, format 0x{span[0x2D]:X2}).");
+        }
+
+        unicode = (span[0x2E] & UnicodeNames) != 0;
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(span[0x0A..]);
+        if (RowHeadersOffset + (count * RowHeaderSize) > span.Length)
+        {
+            throw new GameFileFormatException($"PARAM {paramType}: {count} row headers do not fit the table.");
+        }
+
+        var rows = new List<StoredRow>(count);
+        long namesEnd = BinaryPrimitives.ReadUInt32LittleEndian(span);
+        for (var i = 0; i < count; i++)
+        {
+            var header = span.Slice(RowHeadersOffset + (i * RowHeaderSize), RowHeaderSize);
+            var id = BinaryPrimitives.ReadInt32LittleEndian(header);
+            var offset = BinaryPrimitives.ReadInt64LittleEndian(header[8..]);
+            var nameOffset = BinaryPrimitives.ReadInt64LittleEndian(header[16..]);
+            if (offset < RowHeadersOffset || offset + layout.RowSize > span.Length)
+            {
+                throw new GameFileFormatException($"PARAM {paramType}: row {id} lies outside the table.");
+            }
+
+            byte[]? name = null;
+            if (nameOffset > 0)
+            {
+                var length = NameLength(span, nameOffset, unicode);
+                name = span.Slice((int)nameOffset, length).ToArray();
+                namesEnd = Math.Max(namesEnd, nameOffset + length);
+            }
+
+            rows.Add(new StoredRow(id, span.Slice((int)offset, layout.RowSize).ToArray(), name));
+        }
+
+        tailStart = (int)Math.Min(namesEnd, span.Length);
+        return rows;
+    }
+
+    /// <summary>Byte length of the name at <paramref name="offset"/>, terminator included.</summary>
+    private static int NameLength(ReadOnlySpan<byte> span, long offset, bool unicode)
+    {
+        var step = unicode ? 2 : 1;
+        for (var at = offset; at + step <= span.Length; at += step)
+        {
+            if (span.Slice((int)at, step).IndexOfAnyExcept((byte)0) < 0)
+            {
+                return (int)(at + step - offset);
+            }
+        }
+
+        throw new GameFileFormatException($"PARAM name at 0x{offset:X} is not terminated.");
+    }
+
+    private static byte[] EncodeName(string name, bool unicode) =>
+        [.. unicode ? Encoding.Unicode.GetBytes(name) : BinaryText.ShiftJisBytes(name), .. new byte[unicode ? 2 : 1]];
 
     /// <summary>Rows packed back to back prove the layout's row size; a wrong PARAMDEF fails here.</summary>
     private static void CheckRowStride(ParamRow[] rows, ParamLayout layout)
