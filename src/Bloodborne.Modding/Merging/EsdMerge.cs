@@ -26,7 +26,7 @@ internal static class EsdMerge
 
                 var machine = esd.FindMachine(carrier.Machine)!;
                 var hook = machine.FindState(Carrier.HookState)!;
-                var inserted = script.SelectMany(c => fragments.Get(c.Package, ((EsdPatch)c.Patch).Fragment).CopyInto(machine, hook)).ToList();
+                var inserted = script.SelectMany(c => fragments.Get(c.Package, ((EsdPatch)c.Patch).Fragment).CopyInto(esd, machine, hook)).ToList();
                 hook.Conditions.InsertRange(0, inserted);
                 replacements[entry.Id] = esd.Write();
             }

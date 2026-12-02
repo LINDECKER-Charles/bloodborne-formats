@@ -70,7 +70,8 @@ public static class Merger
             }
         }
 
-        return problems.Count == 0 ? new MergeResult(files, used, ordered) : throw new BbmodException(problems);
+        // A fragment refused once per carrier script would repeat the same message: each is reported once.
+        return problems.Count == 0 ? new MergeResult(files, used, ordered) : throw new BbmodException([.. problems.Distinct(StringComparer.Ordinal)]);
     }
 
     /// <summary>Package-level rules: unique ids, disjoint reservations.</summary>
