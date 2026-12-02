@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Bloodborne.Formats/Bloodborne.Formats.csproj" />
+    <Project Path="src/Bloodborne.Modding/Bloodborne.Modding.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Bloodborne.Formats.Tests/Bloodborne.Formats.Tests.csproj" />
+    <Project Path="tests/Bloodborne.Modding.Tests/Bloodborne.Modding.Tests.csproj" />
   </Folder>
 </Solution>

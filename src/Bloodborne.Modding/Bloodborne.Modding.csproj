@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Bloodborne.Modding</RootNamespace>
+    <Description>Reference implementation of the bbmod standard (docs/bbmod/STANDARD.md): mod packages, the merger, and the bbport and shadPS4 targets.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bloodborne.Formats\Bloodborne.Formats.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bloodborne.Modding.Tests" />
+  </ItemGroup>
+</Project>
