@@ -7,8 +7,8 @@ namespace Bloodborne.Formats;
 /// <item>every call is followed by <c>0xA6</c>, as 10 951 calls of the game are;</item>
 /// <item>a conjunction is <c>a A6 b &amp;&amp; A6 c &amp;&amp; …</c>, the lamps' own talk check;</item>
 /// <item>a disjunction is <c>a b ||</c>;</item>
-/// <item>a sum puts the constant first, then the machine argument, then <c>+</c> (<c>0x8C</c>), as the lamps compute
-/// their flags;</item>
+/// <item>a sum is a constant, then <c>arg * k</c> terms each followed by <c>+</c> (<c>0x8C</c>), as the lamps compute
+/// their flags: the game never adds a bare argument;</item>
 /// <item>"the called machine has returned" is <c>B9 BA !=</c>.</item>
 /// </list>
 /// A call takes constants and machine arguments only: no script of the game nests a call in another call's arguments.
@@ -16,6 +16,7 @@ namespace Bloodborne.Formats;
 public sealed class EsdExpression
 {
     private const byte Plus = 0x8C;
+    private const byte Times = 0x8F;
     private const byte And = 0x98;
     private const byte Or = 0x99;
     private const byte AfterCall = 0xA6;
@@ -55,6 +56,39 @@ public sealed class EsdExpression
         return new EsdExpression([.. bytes], hasCall: false);
     }
 
+    /// <summary><c>arg<paramref name="index"/> * <paramref name="factor"/></c>: a machine argument as a sum takes it.</summary>
+    public static EsdExpression ArgumentTimes(int index, int factor)
+    {
+        var bytes = new List<byte>(Argument(index)._code);
+        EsdBytecode.PushInt(bytes, factor);
+        bytes.Add(Times);
+        return new EsdExpression([.. bytes], hasCall: false);
+    }
+
+    /// <summary><c>constant + term1 + term2 …</c>, the constant first, as the game writes its sums.</summary>
+    public static EsdExpression Sum(int constant, params ReadOnlySpan<EsdExpression> terms)
+    {
+        if (terms.IsEmpty)
+        {
+            throw new ArgumentException("At least one term.", nameof(terms));
+        }
+
+        var bytes = new List<byte>();
+        EsdBytecode.PushInt(bytes, constant);
+        foreach (var term in terms)
+        {
+            if (term.HasCall)
+            {
+                throw new ArgumentException("A sum term cannot hold a call.", nameof(terms));
+            }
+
+            bytes.AddRange(term._code);
+            bytes.Add(Plus);
+        }
+
+        return new EsdExpression([.. bytes], hasCall: false);
+    }
+
     /// <summary><c>f<paramref name="function"/>(arguments)</c>, followed by <c>0xA6</c>.</summary>
     public static EsdExpression Call(int function, params ReadOnlySpan<EsdExpression> arguments)
     {
@@ -91,21 +125,6 @@ public sealed class EsdExpression
         var bytes = new List<byte>(_code);
         EsdBytecode.PushInt(bytes, value);
         bytes.Add((byte)comparison);
-        return new EsdExpression([.. bytes], HasCall);
-    }
-
-    /// <summary><c>constant + this</c>: the constant first, as the game writes its sums.</summary>
-    public EsdExpression PlusConstant(int constant)
-    {
-        if (constant == 0)
-        {
-            return this;
-        }
-
-        var bytes = new List<byte>();
-        EsdBytecode.PushInt(bytes, constant);
-        bytes.AddRange(_code);
-        bytes.Add(Plus);
         return new EsdExpression([.. bytes], HasCall);
     }
 

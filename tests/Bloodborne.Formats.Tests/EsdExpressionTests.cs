@@ -41,12 +41,17 @@ public class EsdExpressionTests
         Assert.Equal("B9BA96A1", Hex(EsdExpression.CallFinished));
 
     [Fact]
-    public void A_sum_puts_the_constant_first_then_the_argument_then_plus()
+    public void A_flag_computed_from_machine_arguments_is_the_lamps()
     {
-        // The lamp computes its flags as "82 <10007810> (arg1 * 10000) 8C (arg2 * 20) 8C".
-        Assert.Equal("82E803000041B88CA1", Hex(EsdExpression.Argument(1).PlusConstant(1000)));
-        Assert.Equal("41B8A1", Hex(EsdExpression.Argument(1).PlusConstant(0)));
+        var flag = EsdExpression.Sum(10007810, EsdExpression.ArgumentTimes(1, 10000), EsdExpression.ArgumentTimes(2, 20));
+
+        Assert.Equal("4F8202B5980041B882102700008F8C42B8548F8C85A64095A1",
+            Hex(EsdExpression.Call(15, flag).Is(EsdComparison.Equal, 0)));
     }
+
+    [Fact]
+    public void A_sum_of_a_call_is_refused() =>
+        Assert.Throws<ArgumentException>(() => EsdExpression.Sum(1, EsdExpression.Call(15, Zero)));
 
     [Fact]
     public void A_call_inside_a_call_argument_is_refused() =>
