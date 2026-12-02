@@ -22,6 +22,7 @@ public sealed class Bnd4Archive
 {
     private const int FileHeaderSize = 0x24;
     private const byte SupportedFormat = 0x74;
+    private const int DataAlignment = 16;
 
     private Bnd4Archive(byte[] data, IReadOnlyList<Bnd4Entry> entries)
     {
@@ -106,6 +107,54 @@ public sealed class Bnd4Archive
     public Bnd4Entry FindById(int id) =>
         Entries.SingleOrDefault(e => e.Id == id)
         ?? throw new GameFileFormatException($"No file with ID {id} in the archive.");
+
+    /// <summary>
+    /// A new archive where the files of <paramref name="replacements"/> (keyed by ID) hold new contents, of any size.
+    /// Header, file headers and names are kept; file data is laid out again in entry order, each file at a 16-byte
+    /// boundary (zero padding) and nothing after the last one, as the game's archives are.
+    /// </summary>
+    public byte[] Rebuild(IReadOnlyDictionary<int, byte[]> replacements)
+    {
+        ArgumentNullException.ThrowIfNull(replacements);
+        foreach (var id in replacements.Keys)
+        {
+            if (!Entries.Any(e => e.Id == id))
+            {
+                throw new ArgumentException($"No file with ID {id} in the archive.", nameof(replacements));
+            }
+        }
+
+        if (Entries.Count == 0)
+        {
+            return [.. Data];
+        }
+
+        var dataStart = Entries.Min(e => e.Offset);
+        using var output = new MemoryStream();
+        output.Write(Data, 0, dataStart);
+        var layout = new (long Offset, int Size)[Entries.Count];
+        for (var i = 0; i < Entries.Count; i++)
+        {
+            var entry = Entries[i];
+            ReadOnlySpan<byte> content = replacements.TryGetValue(entry.Id, out var replacement)
+                ? replacement ?? throw new ArgumentException($"Null contents for file {entry.Id}.", nameof(replacements))
+                : Data.AsSpan(entry.Offset, entry.Size);
+            output.Write(new byte[(int)(-output.Length & (DataAlignment - 1))]);
+            layout[i] = (output.Length, content.Length);
+            output.Write(content);
+        }
+
+        var archive = output.ToArray();
+        for (var i = 0; i < Entries.Count; i++)
+        {
+            var header = archive.AsSpan(0x40 + (i * FileHeaderSize), FileHeaderSize);
+            BinaryPrimitives.WriteInt64LittleEndian(header[0x08..], layout[i].Size);
+            BinaryPrimitives.WriteInt64LittleEndian(header[0x10..], layout[i].Size);
+            BinaryPrimitives.WriteUInt32LittleEndian(header[0x18..], checked((uint)layout[i].Offset));
+        }
+
+        return archive;
+    }
 
     /// <summary>The file's bytes, a writable view on <see cref="Data"/>.</summary>
     public Memory<byte> Open(Bnd4Entry entry)

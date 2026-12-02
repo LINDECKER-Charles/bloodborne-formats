@@ -12,6 +12,15 @@ public static class GamePaths
 
     /// <summary>Item texts of a language folder of <c>msg</c> (engus, frafr, ...).</summary>
     public static string ItemTexts(string language) => $"msg/{language}/item.msgbnd.dcx";
+
+    /// <summary>Menu texts of a language folder of <c>msg</c> (engus, frafr, ...).</summary>
+    public static string MenuTexts(string language) => $"msg/{language}/menu.msgbnd.dcx";
+
+    /// <summary>The folder of the talk-script bundles, one per map.</summary>
+    public const string TalkFolder = "script/talk";
+
+    /// <summary>The talk scripts of a map (<c>m21_00_00_00</c>: Hunter's Dream).</summary>
+    public static string TalkScripts(string map) => $"{TalkFolder}/{map}.talkesdbnd.dcx";
 }
 
 /// <summary>FMG IDs in <c>item.msgbnd.dcx</c>.</summary>
