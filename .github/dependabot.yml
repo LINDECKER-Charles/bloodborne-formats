@@ -1,0 +1,47 @@
+# Weekly version updates for every manifest of the repository.
+#
+# - One window per week for both ecosystems (Monday 06:00 Europe/Paris), so the pull requests arrive together.
+# - Minor and patch updates are grouped per ecosystem; each major update gets its own pull request and review.
+# - `cooldown`: a version is proposed one week after its publication, by which time a compromised release has usually
+#   been pulled from its registry. Security updates do not wait.
+# - Commit prefixes follow the repository's Conventional Commits map (CLAUDE.md): `build` for packages, `ci` for
+#   workflows, both without scope.
+
+version: 2
+
+updates:
+  # Versions live in Directory.Packages.props (central package management).
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: build
+    groups:
+      nuget-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Actions are pinned by commit SHA; Dependabot moves the SHA and its version comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
