@@ -1,0 +1,13 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Game archives are binary
+*.dcx binary
+*.bnd binary
+*.param binary
+*.paramdef binary
+*.fmg binary
+*.emevd binary
+*.esd binary
+*.msb binary
+*.tpf binary

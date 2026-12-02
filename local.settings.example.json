@@ -1,0 +1,6 @@
+{
+  // Facultatif : à copier en local.settings.json (non versionné) pour lancer les tests qui lisent les fichiers du jeu.
+  // Dossier du jeu dumpé (contient dvdroot_ps4), ex. "D:\Jeux\Bloodborne\CUSA03173". La variable d'environnement
+  // BB_GAME_DIR prime. Absent : ces tests sont ignorés.
+  "gameDir": null
+}

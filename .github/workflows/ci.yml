@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build BloodborneFormats.slnx -c Release
+
+      # Tests that need a game dump are skipped: CI has no game files, by design.
+      - name: Test
+        run: dotnet test BloodborneFormats.slnx -c Release --no-build

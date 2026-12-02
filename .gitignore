@@ -1,0 +1,12 @@
+# Build
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+
+# Réglages de cette machine
+local.settings.json
+.claude/settings.local.json
