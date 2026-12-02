@@ -68,6 +68,14 @@ public class EmevdTests
     }
 
     [Fact]
+    public void A_new_file_is_the_games_empty_zone_file()
+    {
+        var path = Path.Combine(TestGame.Require().Root, GamePaths.DataFolder, "event", "m21.emevd.dcx");
+
+        Assert.Equal(Dcx.Decompress(File.ReadAllBytes(path)).Body, Emevd.Create().Write());
+    }
+
+    [Fact]
     public void Every_event_file_of_the_game_is_rewritten_byte_for_byte()
     {
         var game = TestGame.Require();
