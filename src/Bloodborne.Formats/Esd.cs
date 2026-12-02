@@ -92,6 +92,16 @@ public sealed class EsdScript
         Machines = machines;
     }
 
+    /// <summary>
+    /// A script with no machine yet, named <paramref name="name"/>: the starting point of a fragment written from scratch.
+    /// The 16 bytes of unknown meaning are zero.
+    /// </summary>
+    public static EsdScript Create(string name)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        return new EsdScript(new byte[HashSize], name, []);
+    }
+
     /// <summary>The script's own name (<c>t210304</c>), stored in the file.</summary>
     public string Name { get; }
 

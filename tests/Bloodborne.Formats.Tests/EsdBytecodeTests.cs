@@ -36,7 +36,7 @@ public class EsdBytecodeTests
     public void Disassemble_names_constants_calls_and_comparisons()
     {
         Assert.Equal("15 72100970 call/1 1 == end", EsdBytecode.Disassemble(EsdBytecode.CallEquals(15, [72100970], 1)));
-        Assert.Equal("1 call/0 op:A6 3.4 <= && end", EsdBytecode.Disassemble(Convert.FromHexString("4184A6813333333333330B409198A1")));
+        Assert.Equal("1 call/0 a6 3.4 <= && end", EsdBytecode.Disassemble(Convert.FromHexString("4184A6813333333333330B409198A1")));
         Assert.Equal("op:82 <truncated>", EsdBytecode.Disassemble(new byte[] { 0x82, 0x01 }));
     }
 

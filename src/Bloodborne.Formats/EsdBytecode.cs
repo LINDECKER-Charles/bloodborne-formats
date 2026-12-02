@@ -164,6 +164,27 @@ public static class EsdBytecode
                 case End:
                     token = "end";
                     break;
+                case 0x8C:
+                    token = "+";
+                    break;
+                case 0x8F:
+                    token = "*";
+                    break;
+                case 0xA6:
+                    token = "a6";
+                    break;
+                case 0xB7:
+                    token = "b7";
+                    break;
+                case 0xB8:
+                    token = "arg";
+                    break;
+                case 0xB9:
+                    token = "result";
+                    break;
+                case 0xBA:
+                    token = "running";
+                    break;
                 default:
                     token = Enum.IsDefined((EsdComparison)op) ? Operator((EsdComparison)op) : $"op:{op:X2}";
                     break;
@@ -185,7 +206,7 @@ public static class EsdBytecode
         _ => "!=",
     };
 
-    private static void PushInt(List<byte> bytes, int value)
+    internal static void PushInt(List<byte> bytes, int value)
     {
         if (value is >= -0x40 and < 0x40)
         {
