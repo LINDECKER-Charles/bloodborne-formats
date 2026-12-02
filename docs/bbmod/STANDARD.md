@@ -126,7 +126,8 @@ un conflit arrête la fusion, rien n'est écrit, et le message nomme les deux pa
     plus grand identifiant existant, dans l'ordre croissant.
 - Vérifications statiques (refus sinon) :
   - identifiants d'état positifs et uniques ;
-  - toute cible de transition est un état du fragment autre que 0 : pas de sortie de machine ;
+  - une condition qui porte des sous-conditions n'a pas de cible, comme dans le jeu ; toute autre condition est une
+    transition, dont la cible est un état du fragment autre que 0 : pas de sortie de machine ;
   - chaque état de la greffe est atteint depuis l'état 0 et atteint l'état 1 : le porteur ne reste jamais bloqué ;
   - aucune commande d'appel de machine (banque 6).
 - Plusieurs paquets sur un même porteur : leurs conditions d'accroche sont insérées dans l'ordre des paquets, avant
@@ -196,10 +197,25 @@ sur la base avant de greffer, et refuse si elle a changé.
    - shadPS4 : le jeu, puis le fichier étranger adopté avec `--force`.
 3. Appliquer les modifications (§ 4), ordre des paquets : `order` croissant, puis `id`.
 4. Écrire, seulement si toute la fusion a réussi.
-   - bbport : dans un dossier de préparation, puis remplacer `zz-bbmod` d'un bloc. Un lecteur ne voit jamais une
-     fusion à moitié écrite.
-   - shadPS4 : la superposition est partagée et ne peut pas être remplacée d'un bloc. Chaque fichier est écrit de
-     façon atomique et le relevé en dernier. Une interruption laisse une fusion que `status` signale : refusionner.
+   - **bbport** : bbport charge tout dossier des mods qui a une racine de contenu, même si son nom commence par un
+     point. Un dossier n'en a donc une que sous le nom `zz-bbmod`. Étapes :
+     1. préparer `.zz-bbmod.merging/`, données sous `dvdroot_ps4.pending` (pas un mod pour bbport) ;
+     2. renommer les données de l'ancienne fusion en `dvdroot_ps4.retired`, puis le dossier en `.zz-bbmod.old` ;
+     3. renommer `.zz-bbmod.merging` en `zz-bbmod`, puis ses données en `dvdroot_ps4` ;
+     4. supprimer `.zz-bbmod.old`.
+
+     À tout instant, bbport charge l'ancienne fusion, la nouvelle, ou aucune.
+   - **shadPS4** : la superposition est partagée et ne peut pas être remplacée d'un bloc. Étapes :
+     1. adopter les originaux ;
+     2. libérer les fichiers qui ne sont plus fusionnés ;
+     3. écrire les paquets (`mods.new` puis renommage) ;
+     4. écrire le relevé ;
+     5. écrire les fichiers, chacun de façon atomique.
+
+     Aucun fichier fusionné n'est jamais hors du relevé.
+   - **Reprise** : une opération interrompue laisse ces noms transitoires, ou des sorties qui ne correspondent pas au
+     relevé. `status` le signale. L'opération suivante (installation, désinstallation, `refresh`) commence par la
+     terminer ou l'annuler.
 5. Écrire `bbmod/merge.json` :
    - versions du standard et du fusionneur ;
    - paquets (id, version, empreinte SHA-256 de leur contenu) ;
