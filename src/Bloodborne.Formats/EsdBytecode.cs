@@ -33,6 +33,7 @@ public static class EsdBytecode
     private const byte Integer = 0x82;
     private const byte Call0 = 0x84;
     private const byte Utf16 = 0xA5;
+    private const byte MachineArgument = 0xB8;
 
     private static readonly byte[] ConstantTrue = [0x41, End];
 
@@ -96,6 +97,54 @@ public static class EsdBytecode
         bytes.Add((byte)comparison);
         bytes.Add(End);
         return bytes.ToArray();
+    }
+
+    /// <summary>
+    /// The indexes of the machine arguments the bytecode reads (<c>k B8</c>). An index the bytecode computes instead of
+    /// pushing as a constant is reported as -1.
+    /// </summary>
+    public static IReadOnlySet<int> ArgumentsRead(ReadOnlyMemory<byte> bytecode)
+    {
+        var bytes = bytecode.Span;
+        var read = new HashSet<int>();
+        int? last = null;
+        var at = 0;
+        while (at < bytes.Length)
+        {
+            var op = bytes[at++];
+            int? pushed = null;
+            switch (op)
+            {
+                case < 0x80:
+                    pushed = op - 0x40;
+                    break;
+                case Integer when at + 4 <= bytes.Length:
+                    pushed = BinaryPrimitives.ReadInt32LittleEndian(bytes[at..]);
+                    at += 4;
+                    break;
+                case Integer or Float32:
+                    at += 4;
+                    break;
+                case Float64:
+                    at += 8;
+                    break;
+                case Utf16:
+                    while (at + 1 < bytes.Length && (bytes[at] != 0 || bytes[at + 1] != 0))
+                    {
+                        at += 2;
+                    }
+
+                    at += 2;
+                    break;
+                case MachineArgument:
+                    read.Add(last ?? -1);
+                    break;
+            }
+
+            last = pushed;
+        }
+
+        return read;
     }
 
     /// <summary>

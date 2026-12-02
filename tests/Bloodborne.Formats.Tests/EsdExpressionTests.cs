@@ -61,5 +61,15 @@ public class EsdExpressionTests
     public void Single_terms_are_left_as_they_are() =>
         Assert.Equal(Hex(EsdExpression.Call(15, Zero)), Hex(EsdExpression.All(EsdExpression.Call(15, Zero))));
 
+    [Fact]
+    public void The_machine_arguments_read_are_found_past_constants_of_any_size()
+    {
+        var expression = EsdExpression.Call(47, EsdExpression.Constant(3), EsdExpression.Argument(0), EsdExpression.Constant(2),
+            EsdExpression.Sum(184, EsdExpression.ArgumentTimes(1, 1), EsdExpression.ArgumentTimes(4, 1)), EsdExpression.Constant(1));
+
+        Assert.Equal([0, 1, 4], EsdBytecode.ArgumentsRead(expression.ToBytecode()).Order());
+        Assert.Empty(EsdBytecode.ArgumentsRead(EsdBytecode.CallEquals(15, [72100960], 1)));
+    }
+
     private static string Hex(EsdExpression expression) => Convert.ToHexString(expression.ToBytecode().Span);
 }

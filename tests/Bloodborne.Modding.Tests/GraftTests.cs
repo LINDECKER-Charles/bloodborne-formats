@@ -256,6 +256,30 @@ public sealed class GraftTests
         Assert.Contains(error.Problems, p => p.Contains("ne revient jamais", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void A_call_passing_fewer_arguments_than_the_helper_reads_is_refused()
+    {
+        var bases = GameBases.Require();
+        using var temp = new TempFolder();
+        var reader = Helper(7, calls: null);
+        var flag = new EsdCondition(reader.FindState(2)!, EsdExpression.Call(15, EsdExpression.Argument(1)).Is(EsdComparison.Equal, 1).ToBytecode());
+        reader.FindState(1)!.Conditions.Insert(0, flag);
+        var package = Graft(temp, "short", bases, Lamp, hookFunction: 52, helpers: [reader], body: (machine, back) =>
+        {
+            var work = new EsdState(2);
+            work.EntryCommands.Add(new EsdCommand(6, 7, [EsdExpression.Constant(3).ToBytecode()]));
+            var done = new EsdCondition(null, EsdExpression.CallFinished.ToBytecode());
+            done.Subconditions.Add(new EsdCondition(back, EsdBytecode.True));
+            work.Conditions.Add(done);
+            machine.States.Add(work);
+            return work;
+        });
+
+        var error = Assert.Throws<BbmodException>(() => Merger.Merge([package], bases));
+
+        Assert.Contains(error.Problems, p => p.Contains("avec 1 argument(s), elle en lit 2", StringComparison.Ordinal));
+    }
+
     /// <summary>A called machine: state 0 goes to 1, which (optionally) calls <paramref name="calls"/>, then returns.</summary>
     private static EsdMachine Helper(long id, int? calls)
     {

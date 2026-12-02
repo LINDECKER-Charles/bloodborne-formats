@@ -111,6 +111,7 @@ internal sealed class GraftFragment
         }
 
         problems.AddRange(CallCycles(owner, helpers));
+        problems.AddRange(ArgumentProblems(owner, machine, helpers));
         return problems.Count == 0 ? new GraftFragment(hook, back, body, helpers) : throw new BbmodException(problems);
     }
 
@@ -240,6 +241,42 @@ internal sealed class GraftFragment
             }
         }
     }
+
+    /// <summary>
+    /// The graft runs in the carrier's root machine, which no call passes arguments to: it reads none. A helper reads
+    /// only arguments every call to it passes.
+    /// </summary>
+    private static IEnumerable<string> ArgumentProblems(string owner, EsdMachine graft, IReadOnlyList<EsdMachine> helpers)
+    {
+        if (ArgumentsRead(graft).Count > 0)
+        {
+            yield return $"{owner} : la greffe lit un argument de machine (k B8), que la machine racine du porteur n'a pas.";
+        }
+
+        var needed = helpers.ToDictionary(h => h.Id, h => ArgumentsRead(h));
+        foreach (var helper in helpers.Where(h => needed[h.Id].Contains(-1)))
+        {
+            yield return $"{owner} : machine {helper.Id} : un argument de machine lu à un indice calculé.";
+        }
+
+        var calls = helpers.Prepend(graft)
+            .SelectMany(m => m.States.SelectMany(Commands).Where(c => c.Bank == CallBank && needed.ContainsKey(c.Id)).Select(c => (Caller: m, Call: c)));
+        foreach (var (caller, call) in calls)
+        {
+            var count = needed[call.Id].DefaultIfEmpty(-1).Max() + 1;
+            if (call.Arguments.Count < count)
+            {
+                yield return $"{owner} : machine {caller.Id} : appel de la machine {call.Id} avec {call.Arguments.Count} argument(s), " +
+                             $"elle en lit {count}.";
+            }
+        }
+    }
+
+    private static HashSet<int> ArgumentsRead(EsdMachine machine) =>
+        machine.States
+            .SelectMany(s => Flatten(s.Conditions).Select(c => c.Evaluator).Concat(Commands(s).SelectMany(c => c.Arguments)))
+            .SelectMany(b => EsdBytecode.ArgumentsRead(b))
+            .ToHashSet();
 
     private static IEnumerable<EsdCommand> Commands(EsdState state) =>
         state.EntryCommands.Concat(state.ExitCommands).Concat(state.WhileCommands)
