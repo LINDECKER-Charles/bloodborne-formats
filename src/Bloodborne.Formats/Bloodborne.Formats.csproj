@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Bloodborne.Formats</RootNamespace>
-    <Description>Readers and in-place writers for Bloodborne (PS4, 1.09) game file formats: DCX, BND4, PARAMDEF, PARAM, FMG, EMEVD.</Description>
+    <Description>Readers and writers for Bloodborne (PS4, 1.09) game file formats: DCX, BND4, PARAMDEF, PARAM, FMG, EMEVD, ESD.</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Bloodborne.Formats.Tests" />
