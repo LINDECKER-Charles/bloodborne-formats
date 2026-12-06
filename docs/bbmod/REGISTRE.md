@@ -21,6 +21,15 @@ Hors de ce bloc : la couche `rebirth` de bbport utilise `72100090-72100093`. N'y
 | 72100990-72100999 | `repair-tool` | pont échos ↔ événement de l'outil de réparation |
 | 72100900-72100959 | — | libre |
 
+Bloc des drapeaux **globaux** du jeu, conservés au NG+ comme 6674 (rune Soutien (2) de Ludwig) et 6813 (quête de
+Valtr) : un mod qui doit se souvenir d'un fait d'un cycle à l'autre y prend une dizaine, après avoir vérifié qu'elle
+est libre dans le jeu (arguments EMEVD, numéros et drapeaux d'emplacement des `2000:0`, champs `*flag*` des params,
+ESD, champs des MSB). Survie au NG+ à confirmer en jeu par le premier mod qui l'utilise.
+
+| Plage | Mod (`id`) | Usage |
+|---|---|---|
+| 6730-6739 | `guidance-rune-fix` | rune Soutien (1) du corbeau des Laboratoires déjà obtenue (6730) |
+
 ## Événements EMEVD (`events`)
 
 | Fichier | Plage | Mod (`id`) |
@@ -29,6 +38,7 @@ Hors de ce bloc : la couche `rebirth` de bbport utilise `72100090-72100093`. N'y
 | `event/common.emevd.dcx` | 9990-9999 | `auto-refill` (historique), à ne pas réutiliser |
 | `event/m21_00_00_00.emevd.dcx` | 2109990-2109999 | `repair-tool` |
 | `event/m24_01_00_00.emevd.dcx` | 12419990-12419999 | `repair-tool` |
+| `event/m35_00_00_00.emevd.dcx` | 13509990-13509999 | `guidance-rune-fix` |
 
 Les identifiants des événements de carte suivent deux formes dans le jeu (`2109991` pour m21_00, `12419990` pour
 m24_01) : prendre une dizaine en `…99x` du fichier visé. Vérifier qu'elle est libre dans le fichier visé : le fusionneur refusera sinon.
